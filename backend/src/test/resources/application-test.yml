@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:evidara_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+evidara:
+  environment: test
+  auth:
+    jwt-secret: evidara-test-only-signing-secret-must-be-at-least-256-bits-long-12345
+    access-token-ttl-seconds: 900
+    refresh-token-ttl-seconds: 604800
+    email-verification-ttl-seconds: 86400
+    password-reset-ttl-seconds: 3600
+    invitation-ttl-seconds: 604800
+    bcrypt-strength: 4
+    frontend-base-url: http://localhost:5173
+    cookie:
+      name: evidara_refresh_token
+      secure: false
+      same-site: Lax
+    rate-limit:
+      enabled: true
+      max-requests: 100
+      window-seconds: 60

@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: evidara-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:evidara_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${BACKEND_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+evidara:
+  name: Evidara Backend
+  version: 0.2.0
+  description: Scientific Evidence & Contradiction Intelligence primary business backend
+  api-version: v1
+  environment: ${SPRING_PROFILES_ACTIVE:default}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  nlp-service:
+    base-url: ${NLP_SERVICE_URL:http://localhost:8001}
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    issuer: evidara-backend
+    access-token-ttl-seconds: ${JWT_ACCESS_TOKEN_TTL_SECONDS:900}
+    refresh-token-ttl-seconds: ${JWT_REFRESH_TOKEN_TTL_SECONDS:604800}
+    email-verification-ttl-seconds: ${EMAIL_VERIFICATION_TTL_SECONDS:86400}
+    password-reset-ttl-seconds: ${PASSWORD_RESET_TTL_SECONDS:3600}
+    invitation-ttl-seconds: ${INVITATION_TTL_SECONDS:604800}
+    bcrypt-strength: ${AUTH_BCRYPT_STRENGTH:10}
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+    cookie:
+      name: ${AUTH_REFRESH_COOKIE_NAME:evidara_refresh_token}
+      secure: ${AUTH_COOKIE_SECURE:false}
+      same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    rate-limit:
+      enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+      max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:30}
+      window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+  mail:
+    provider: ${MAIL_PROVIDER:disabled}
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    from: ${MAIL_FROM:no-reply@evidara.local}

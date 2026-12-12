@@ -1,0 +1,16 @@
+spring:
+  jpa:
+    show-sql: false
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+evidara:
+  environment: local
+
+logging:
+  level:
+    com.evidara: INFO
+    org.flywaydb: INFO

@@ -1,0 +1,106 @@
+# ==============================================================================
+# Evidara — Docker Compose Configuration (Optional Containerized Mode)
+# ==============================================================================
+# Note: If local PostgreSQL 19 is already running on host port 5432, keep
+# DOCKER_POSTGRES_PORT=5433 (default) to avoid port conflicts.
+#
+# Commands (run from infrastructure/ directory):
+#   Optional PostgreSQL only:
+#     docker compose --env-file ..\.env up -d
+#   Full containerized stack:
+#     docker compose --env-file ..\.env --profile full-stack up -d --build
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg19
+    container_name: evidara-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-evidara_db}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env before starting Docker PostgreSQL}
+    ports:
+      - "${DOCKER_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - evidara_pg_data:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-evidara_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    profiles: ["full-stack"]
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: evidara-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-evidara_db}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      BACKEND_PORT: ${BACKEND_PORT:-8080}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      NLP_SERVICE_URL: http://nlp-service:8001
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  nlp-service:
+    profiles: ["full-stack"]
+    build:
+      context: ../nlp-service
+      dockerfile: Dockerfile
+    container_name: evidara-nlp-service
+    restart: unless-stopped
+    environment:
+      NLP_HOST: 0.0.0.0
+      NLP_PORT: 8001
+      NLP_ENVIRONMENT: ${NLP_ENVIRONMENT:-development}
+      NLP_LOG_LEVEL: ${NLP_LOG_LEVEL:-INFO}
+      NLP_CORS_ORIGINS: ${NLP_CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "${NLP_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    profiles: ["full-stack"]
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+        VITE_NLP_BASE_URL: ${VITE_NLP_BASE_URL:-http://localhost:8001}
+        VITE_APP_ENV: ${VITE_APP_ENV:-development}
+    container_name: evidara-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      nlp-service:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  evidara_pg_data:
+    name: evidara_pg_data
